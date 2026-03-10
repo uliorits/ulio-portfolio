@@ -17,6 +17,7 @@ import { EditorContent, ReactRenderer, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Suggestion from '@tiptap/suggestion';
 import { common, createLowlight } from 'lowlight';
+import ConfirmModal from '@/components/admin/ConfirmModal';
 import ProjectBlockRenderer from '@/components/public/ProjectBlockRenderer';
 import { blocksToEditorDoc, editorDocToBlocks, normalizeProjectBlocks } from '@/lib/editor/projectBlocks';
 
@@ -521,6 +522,8 @@ export default function ProjectEditorWorkspace({ initialProject, isNew = false }
   const [saveError, setSaveError] = useState('');
   const [lastSavedAt, setLastSavedAt] = useState(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [dirtyVersion, setDirtyVersion] = useState(0);
   const [selectedMedia, setSelectedMedia] = useState(null);
 
@@ -647,6 +650,28 @@ export default function ProjectEditorWorkspace({ initialProject, isNew = false }
     },
     [project.track]
   );
+
+  const deleteProject = useCallback(async () => {
+    if (!projectId) {
+      return;
+    }
+
+    setIsDeleting(true);
+    setSaveState('idle');
+    setSaveError('');
+
+    try {
+      await apiRequest(`/api/admin/projects/${projectId}`, {
+        method: 'DELETE'
+      });
+
+      router.replace('/admin/projects?deleted=1');
+    } catch (error) {
+      setSaveState('error');
+      setSaveError(error.message || 'Failed to delete project.');
+      setIsDeleting(false);
+    }
+  }, [projectId, router]);
 
   const applyLink = useCallback((editor) => {
     const current = editor.getAttributes('link').href || '';
@@ -874,7 +899,7 @@ export default function ProjectEditorWorkspace({ initialProject, isNew = false }
           : 'Waiting for changes';
 
   return (
-    <main className="mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 py-6 sm:px-6 lg:px-8">
+    <main className="mx-auto flex w-full max-w-7xl flex-col gap-5 overflow-x-hidden px-4 py-6 sm:px-6 lg:px-8">
       <section className="panel flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-xs uppercase tracking-[0.12em] text-pine/70">Project Studio</p>
@@ -882,7 +907,7 @@ export default function ProjectEditorWorkspace({ initialProject, isNew = false }
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Link href="/admin" className="btn-secondary">
+          <Link href="/admin/projects" className="btn-secondary">
             Back to Admin
           </Link>
           <Link href="/admin/settings" className="btn-secondary">
@@ -891,6 +916,7 @@ export default function ProjectEditorWorkspace({ initialProject, isNew = false }
           <button
             type="button"
             className="btn-secondary"
+            disabled={isDeleting}
             onClick={() => {
               setProject((prev) => ({
                 ...prev,
@@ -901,7 +927,17 @@ export default function ProjectEditorWorkspace({ initialProject, isNew = false }
           >
             {project.status === 'published' ? 'Unpublish' : 'Publish'}
           </button>
-          <button type="button" className="btn-primary" onClick={saveProject}>
+          {projectId ? (
+            <button
+              type="button"
+              className="btn-secondary border-red-300 text-red-700 hover:border-red-400 hover:text-red-800"
+              onClick={() => setIsDeleteModalOpen(true)}
+              disabled={isDeleting}
+            >
+              {isDeleting ? 'Deleting...' : 'Delete Project'}
+            </button>
+          ) : null}
+          <button type="button" className="btn-primary" onClick={saveProject} disabled={isDeleting}>
             Save Now
           </button>
         </div>
@@ -914,9 +950,9 @@ export default function ProjectEditorWorkspace({ initialProject, isNew = false }
           placeholder="Project title"
           onChange={(event) => setField('title', event.target.value)}
         />
-        <div className="flex gap-2">
+        <div className="flex min-w-0 gap-2">
           <input
-            className="input"
+            className="input min-w-0"
             value={project.slug}
             placeholder="project-slug"
             onChange={(event) => setField('slug', event.target.value)}
@@ -1140,7 +1176,9 @@ export default function ProjectEditorWorkspace({ initialProject, isNew = false }
                   <div className="rounded-md border border-line bg-fog/95 px-2 py-1 text-xs text-pine/70">Drag</div>
                 </DragHandle>
               ) : null}
-              <EditorContent editor={editor} />
+              <div className="overflow-x-auto">
+                <EditorContent editor={editor} />
+              </div>
             </div>
           ) : null}
 
@@ -1221,6 +1259,24 @@ export default function ProjectEditorWorkspace({ initialProject, isNew = false }
             })
             .run();
         }}
+      />
+
+      <ConfirmModal
+        open={isDeleteModalOpen}
+        title="Delete Project"
+        message="Are you sure you want to permanently delete this project?"
+        confirmLabel="Delete"
+        onCancel={() => {
+          if (!isDeleting) {
+            setIsDeleteModalOpen(false);
+          }
+        }}
+        onConfirm={async () => {
+          setIsDeleteModalOpen(false);
+          await deleteProject();
+        }}
+        isLoading={isDeleting}
+        tone="danger"
       />
     </main>
   );

@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
-import HiddenAdminTrigger from '@/components/public/HiddenAdminTrigger';
 import PublicFooter from '@/components/public/PublicFooter';
+import PublicHeader from '@/components/public/PublicHeader';
 import { TRACKS } from '@/lib/constants';
 import { getPublishedProjectsByTrack, getTrackPageData } from '@/lib/services';
 
@@ -42,52 +42,30 @@ export default async function TrackProjectsIndexPage({ params }) {
   const accent = settings.theme?.accentColor || (track === 'sc' ? '#72bf57' : '#86cb47');
   const footerLinks = pageData.footer?.links || [];
   const socialLinks = settings.socialLinks || [];
+  const navItems = [
+    {
+      key: 'portfolio',
+      label: 'Back To Portfolio',
+      href: `/ulio/${track}`
+    },
+    {
+      key: 'all-projects',
+      label: 'All Projects',
+      href: '#all-projects'
+    },
+    {
+      key: 'footer-contact',
+      label: 'Contacts',
+      href: '#footer-contact'
+    }
+  ];
 
   return (
-    <div className={`public-page min-h-screen ${track === 'dev' ? 'track-dev' : 'track-sc'}`} style={{ '--accent': accent }}>
-      <header className="pt-6 sm:pt-8">
-        <div className="mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex items-center justify-between gap-4">
-              <div className="flex items-center">
-                <HiddenAdminTrigger />
-              </div>
-
-              <div className="flex items-center gap-4 text-[0.68rem] font-semibold uppercase tracking-[0.22em] text-[#161313] lg:hidden">
-                <a href="/ulio/dev/projects" className={track === 'dev' ? 'underline underline-offset-4' : 'opacity-65 transition hover:opacity-100'}>
-                  Dev
-                </a>
-                <a href="/ulio/sc/projects" className={track === 'sc' ? 'underline underline-offset-4' : 'opacity-65 transition hover:opacity-100'}>
-                  Security
-                </a>
-              </div>
-            </div>
-
-            <nav className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[0.68rem] font-semibold uppercase tracking-[0.22em] text-[#161313]">
-              <a href={`/ulio/${track}`} className="opacity-80 transition hover:opacity-100">
-                Back To Portfolio
-              </a>
-              <a href="#all-projects" className="opacity-80 transition hover:opacity-100">
-                All Projects
-              </a>
-              <a href="#footer-contact" className="opacity-80 transition hover:opacity-100">
-                Contacts
-              </a>
-            </nav>
-
-            <div className="hidden items-center gap-5 text-[0.68rem] font-semibold uppercase tracking-[0.22em] text-[#161313] lg:flex">
-              <a href="/ulio/dev/projects" className={track === 'dev' ? 'underline underline-offset-4' : 'opacity-65 transition hover:opacity-100'}>
-                Dev
-              </a>
-              <a href="/ulio/sc/projects" className={track === 'sc' ? 'underline underline-offset-4' : 'opacity-65 transition hover:opacity-100'}>
-                Security
-              </a>
-            </div>
-          </div>
-
-          <div className="mt-5 editorial-rule" />
-        </div>
-      </header>
+    <div
+      className={`public-page min-h-screen overflow-x-hidden ${track === 'dev' ? 'track-dev' : 'track-sc'}`}
+      style={{ '--accent': accent }}
+    >
+      <PublicHeader navItems={navItems} />
 
       <main className="mx-auto flex w-full max-w-6xl flex-col gap-10 px-4 py-10 sm:gap-12 sm:px-6 lg:px-8 lg:py-14">
         <section className="hero-panel hero-glow relative overflow-hidden px-1 py-4 sm:px-2 sm:py-6">
@@ -98,7 +76,7 @@ export default async function TrackProjectsIndexPage({ params }) {
             <p className="text-[0.74rem] font-semibold uppercase tracking-[0.24em] text-[#2a2522]">
               {track === 'dev' ? 'Project Archive' : 'Security Archive'}
             </p>
-            <h1 className="max-w-5xl text-[clamp(3.2rem,10vw,6.8rem)] font-semibold uppercase leading-[0.9] tracking-[-0.08em] text-[#101010]">
+            <h1 className="max-w-5xl text-[clamp(2rem,10vw,6.8rem)] font-semibold uppercase leading-[0.92] tracking-[-0.06em] text-[#101010]">
               All Projects
             </h1>
             <p className="max-w-3xl text-sm leading-8 text-[#5f5650] sm:text-base">
@@ -168,7 +146,7 @@ export default async function TrackProjectsIndexPage({ params }) {
         </section>
       </main>
 
-      <PublicFooter links={footerLinks} socialLinks={socialLinks} />
+      <PublicFooter links={footerLinks} socialLinks={socialLinks} track={track} />
     </div>
   );
 }

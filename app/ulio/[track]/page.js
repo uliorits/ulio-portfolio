@@ -101,10 +101,10 @@ export default async function TrackLandingPage({ params }) {
   return (
     <div
       id="top"
-      className={`public-page min-h-screen ${track === 'dev' ? 'track-dev' : 'track-sc'}`}
+      className={`public-page min-h-screen overflow-x-hidden ${track === 'dev' ? 'track-dev' : 'track-sc'}`}
       style={{ '--accent': accent }}
     >
-      <PublicHeader track={track} sectionOrder={sectionOrder} sectionVisibility={visibility} />
+      <PublicHeader sectionOrder={sectionOrder} sectionVisibility={visibility} />
 
       <main className="mx-auto flex w-full max-w-6xl flex-col gap-16 px-4 py-10 sm:gap-20 sm:px-6 sm:py-12 lg:px-8 lg:py-14">
         <section className="hero-panel hero-glow relative overflow-hidden px-1 py-4 sm:px-2 sm:py-6">
@@ -117,7 +117,7 @@ export default async function TrackLandingPage({ params }) {
               <p className="text-[0.74rem] font-semibold uppercase tracking-[0.24em] text-[#2a2522]">
                 {track === 'dev' ? 'Developer Portfolio' : 'Security Portfolio'}
               </p>
-              <h1 className="max-w-5xl text-[clamp(3.9rem,13vw,8.8rem)] font-semibold uppercase leading-[0.88] tracking-[-0.08em] text-[#101010]">
+              <h1 className="max-w-5xl text-[clamp(2.2rem,12vw,8.8rem)] font-semibold uppercase leading-[0.9] tracking-[-0.06em] text-[#101010]">
                 {settings.hero?.role || (track === 'dev' ? 'Full-Stack Developer & UI Engineer' : 'Cybersecurity Engineer')}
               </h1>
               <p className="max-w-3xl text-base font-medium tracking-[-0.02em] text-[#1d1816] sm:text-lg">
@@ -334,7 +334,7 @@ export default async function TrackLandingPage({ params }) {
           })}
       </main>
 
-      <PublicFooter links={footerLinks} socialLinks={socialLinks} />
+      <PublicFooter links={footerLinks} socialLinks={socialLinks} track={track} />
     </div>
   );
 }

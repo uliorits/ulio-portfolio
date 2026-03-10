@@ -1,8 +1,9 @@
 import { notFound } from 'next/navigation';
-import HiddenAdminTrigger from '@/components/public/HiddenAdminTrigger';
+import PublicFooter from '@/components/public/PublicFooter';
+import PublicHeader from '@/components/public/PublicHeader';
 import ProjectBlockRenderer from '@/components/public/ProjectBlockRenderer';
 import { TRACKS } from '@/lib/constants';
-import { getProjectByTrackSlug } from '@/lib/services';
+import { getProjectByTrackSlug, getTrackPageData } from '@/lib/services';
 
 export async function generateMetadata({ params }) {
   const resolvedParams = await params;
@@ -44,45 +45,47 @@ export default async function TrackProjectPage({ params }) {
     notFound();
   }
 
-  const project = await getProjectByTrackSlug(track, slug);
+  const [project, pageData] = await Promise.all([getProjectByTrackSlug(track, slug), getTrackPageData(track)]);
 
   if (!project) {
     notFound();
   }
 
+  const settings = pageData?.settings || {};
+  const accent = settings.theme?.accentColor || (track === 'sc' ? '#72bf57' : '#86cb47');
+  const footerLinks = pageData?.footer?.links || [];
+  const socialLinks = settings.socialLinks || [];
+  const navItems = [
+    {
+      key: 'portfolio',
+      label: 'Back To Portfolio',
+      href: `/ulio/${track}`
+    },
+    {
+      key: 'all-projects',
+      label: 'All Projects',
+      href: `/ulio/${track}/projects`
+    },
+    {
+      key: 'footer-contact',
+      label: 'Contacts',
+      href: '#footer-contact'
+    }
+  ];
+
   return (
-    <div className={`public-page min-h-screen ${track === 'dev' ? 'track-dev' : 'track-sc'}`}>
-      <header className="pt-6 sm:pt-8">
-        <div className="mx-auto w-full max-w-5xl px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center">
-              <HiddenAdminTrigger />
-            </div>
-            <div className="flex flex-wrap items-center gap-5">
-              <a
-                href={`/ulio/${track}/projects`}
-                className="text-[0.72rem] font-semibold uppercase tracking-[0.22em] text-[#161313] underline underline-offset-4 transition hover:text-[color:var(--accent)]"
-              >
-                All Projects
-              </a>
-              <a
-                href={`/ulio/${track}`}
-                className="text-[0.72rem] font-semibold uppercase tracking-[0.22em] text-[#161313] underline underline-offset-4 transition hover:text-[color:var(--accent)]"
-              >
-                Back To Portfolio
-              </a>
-            </div>
-          </div>
-          <div className="mt-5 editorial-rule" />
-        </div>
-      </header>
+    <div
+      className={`public-page min-h-screen overflow-x-hidden ${track === 'dev' ? 'track-dev' : 'track-sc'}`}
+      style={{ '--accent': accent }}
+    >
+      <PublicHeader navItems={navItems} />
 
       <main className="mx-auto flex w-full max-w-5xl flex-col gap-10 px-4 py-10 sm:gap-12 sm:px-6 lg:px-8 lg:py-14">
         <article className="space-y-6">
           <p className="text-[0.72rem] font-semibold uppercase tracking-[0.22em] text-[#2a2522]">
             {track === 'dev' ? 'Project Case Study' : 'Security Project'}
           </p>
-          <h1 className="max-w-4xl text-[clamp(3rem,9vw,6rem)] font-semibold uppercase leading-[0.92] tracking-[-0.08em] text-[#101010]">
+          <h1 className="max-w-4xl text-[clamp(2rem,9vw,6rem)] font-semibold uppercase leading-[0.94] tracking-[-0.06em] text-[#101010]">
             {project.title}
           </h1>
           {project.summary ? <p className="max-w-3xl text-base leading-8 text-[#5f5650] sm:text-lg">{project.summary}</p> : null}
@@ -112,6 +115,8 @@ export default async function TrackProjectPage({ params }) {
           ))}
         </section>
       </main>
+
+      <PublicFooter links={footerLinks} socialLinks={socialLinks} track={track} />
     </div>
   );
 }

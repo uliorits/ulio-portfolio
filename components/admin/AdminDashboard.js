@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import slugify from 'slugify';
+import ConfirmModal from '@/components/admin/ConfirmModal';
 
 const SECTION_KEYS = {
   dev: ['featuredProjects', 'technicalCapabilities', 'about', 'resume'],
@@ -579,6 +580,9 @@ export default function AdminDashboard({ initialData, sessionEmail }) {
   const [errorMessage, setErrorMessage] = useState('');
   const [isBusy, setIsBusy] = useState(false);
   const [uploadKind, setUploadKind] = useState('file');
+  const [pendingDeleteProject, setPendingDeleteProject] = useState(null);
+  const [isDeletingProject, setIsDeletingProject] = useState(false);
+  const [activeProjectActionId, setActiveProjectActionId] = useState('');
 
   const scopedTrack = scope === 'global' ? 'dev' : scope;
 
@@ -617,6 +621,19 @@ export default function AdminDashboard({ initialData, sessionEmail }) {
       }
     }
   }, [scope, scopedProjects, projectDraft]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+
+    if (params.get('deleted') === '1') {
+      setStatus('Project deleted');
+      params.delete('deleted');
+
+      const nextQuery = params.toString();
+      const nextUrl = `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ''}${window.location.hash}`;
+      window.history.replaceState({}, '', nextUrl);
+    }
+  }, []);
 
   const setStatus = (message) => {
     setErrorMessage('');
@@ -810,29 +827,87 @@ export default function AdminDashboard({ initialData, sessionEmail }) {
     }
   };
 
+  const toggleProjectStatus = async (project) => {
+    if (!project?._id) {
+      return;
+    }
+
+    const payload = {
+      track: project.track,
+      title: project.title || 'Untitled Project',
+      slug: project.slug,
+      summary: project.summary || '',
+      tags: Array.isArray(project.tags) ? project.tags : [],
+      status: project.status === 'published' ? 'draft' : 'published',
+      featured: Boolean(project.featured),
+      coverImage: project.coverImage?.url ? project.coverImage : { url: '' },
+      blocks: Array.isArray(project.blocks) ? project.blocks : []
+    };
+
+    setIsBusy(true);
+    setActiveProjectActionId(project._id);
+
+    try {
+      const updated = await apiRequest(`/api/admin/projects/${project._id}`, {
+        method: 'PUT',
+        body: JSON.stringify(payload)
+      });
+
+      setProjects((prev) => prev.map((item) => (item._id === updated._id ? updated : item)));
+      setStatus(updated.status === 'published' ? 'Project published.' : 'Project moved to draft.');
+    } catch (error) {
+      setError(error.message);
+    } finally {
+      setIsBusy(false);
+      setActiveProjectActionId('');
+    }
+  };
+
+  const confirmDeleteProject = async () => {
+    if (!pendingDeleteProject?._id) {
+      return;
+    }
+
+    setIsBusy(true);
+    setIsDeletingProject(true);
+    setActiveProjectActionId(pendingDeleteProject._id);
+
+    try {
+      await apiRequest(`/api/admin/projects/${pendingDeleteProject._id}`, { method: 'DELETE' });
+      setProjects((prev) => prev.filter((item) => item._id !== pendingDeleteProject._id));
+      const deletedId = String(pendingDeleteProject._id);
+
+      if (String(projectDraft?._id || '') === deletedId) {
+        resetProjectDraft(scopedTrack);
+      }
+
+      setTrackSettingsMap((prev) => ({
+        dev: {
+          ...prev.dev,
+          featuredProjectIds: (prev.dev?.featuredProjectIds || []).filter((id) => String(id) !== deletedId)
+        },
+        sc: {
+          ...prev.sc,
+          featuredProjectIds: (prev.sc?.featuredProjectIds || []).filter((id) => String(id) !== deletedId)
+        }
+      }));
+      setPendingDeleteProject(null);
+      setStatus('Project deleted');
+    } catch (error) {
+      setError(error.message);
+    } finally {
+      setIsBusy(false);
+      setIsDeletingProject(false);
+      setActiveProjectActionId('');
+    }
+  };
+
   const deleteProject = async () => {
     if (!projectDraft?._id) {
       return;
     }
 
-    const shouldDelete = window.confirm('Delete this project?');
-
-    if (!shouldDelete) {
-      return;
-    }
-
-    setIsBusy(true);
-
-    try {
-      await apiRequest(`/api/admin/projects/${projectDraft._id}`, { method: 'DELETE' });
-      setProjects((prev) => prev.filter((item) => item._id !== projectDraft._id));
-      resetProjectDraft(scopedTrack);
-      setStatus('Project deleted.');
-    } catch (error) {
-      setError(error.message);
-    } finally {
-      setIsBusy(false);
-    }
+    setPendingDeleteProject(projectDraft);
   };
 
   const saveGroup = async (group) => {
@@ -938,13 +1013,13 @@ export default function AdminDashboard({ initialData, sessionEmail }) {
   };
 
   return (
-    <main className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8">
+    <main className="mx-auto flex w-full max-w-7xl flex-col gap-6 overflow-x-hidden px-4 py-6 sm:px-6 lg:px-8">
       <section className="panel flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold text-ink">Ulio Admin</h1>
           <p className="text-sm text-pine/75">Signed in as {sessionEmail || 'admin'}</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
           <Link href="/admin/settings" className="btn-secondary">
             Settings
           </Link>
@@ -1414,11 +1489,36 @@ export default function AdminDashboard({ initialData, sessionEmail }) {
                       </span>
                     </div>
                     <p className="mb-3 max-h-16 overflow-hidden text-sm text-pine/75">{project.summary || 'No summary yet.'}</p>
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-col items-start justify-between gap-2 sm:flex-row sm:items-center">
                       <span className="text-xs text-pine/65">{project.track.toUpperCase()}</span>
-                      <Link href={`/admin/projects/${project._id}`} className="btn-secondary">
-                        Edit
-                      </Link>
+                      <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
+                        <button
+                          type="button"
+                          className="btn-secondary px-2 py-1 text-xs"
+                          onClick={() => toggleProjectStatus(project)}
+                          disabled={isBusy}
+                        >
+                          {activeProjectActionId === project._id && isBusy
+                            ? 'Saving...'
+                            : project.status === 'published'
+                              ? 'Unpublish'
+                              : 'Publish'}
+                        </button>
+                        <button
+                          type="button"
+                          className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-2 py-1 text-xs font-medium text-red-700 hover:border-red-300 hover:bg-red-50"
+                          onClick={() => setPendingDeleteProject(project)}
+                          disabled={isBusy}
+                        >
+                          <svg viewBox="0 0 24 24" aria-hidden="true" className="h-3.5 w-3.5" fill="currentColor">
+                            <path d="M9 3h6l1 2h4v2H4V5h4l1-2Zm1 7h2v8h-2v-8Zm4 0h2v8h-2v-8ZM7 10h2v8H7v-8Zm-1 11h12a2 2 0 0 0 2-2V8H4v11a2 2 0 0 0 2 2Z" />
+                          </svg>
+                          Delete Project
+                        </button>
+                        <Link href={`/admin/projects/${project._id}`} className="btn-secondary px-2 py-1 text-xs">
+                          Edit
+                        </Link>
+                      </div>
                     </div>
                   </article>
                 ))}
@@ -2027,8 +2127,8 @@ export default function AdminDashboard({ initialData, sessionEmail }) {
               Reusable uploads for project covers, resumes, attachments, and embedded media.
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            <select className="input" value={uploadKind} onChange={(event) => setUploadKind(event.target.value)}>
+          <div className="flex w-full flex-wrap items-center gap-2 lg:w-auto lg:justify-end">
+            <select className="input sm:w-auto" value={uploadKind} onChange={(event) => setUploadKind(event.target.value)}>
               <option value="file">File</option>
               <option value="image">Image</option>
               <option value="video">Video</option>
@@ -2036,7 +2136,7 @@ export default function AdminDashboard({ initialData, sessionEmail }) {
             </select>
             <input
               type="file"
-              className="input"
+              className="input sm:w-auto"
               onChange={async (event) => {
                 const file = event.target.files?.[0];
                 await uploadAsset(file, scope === 'global' ? 'global' : scope, uploadKind);
@@ -2066,6 +2166,21 @@ export default function AdminDashboard({ initialData, sessionEmail }) {
           <p className="text-sm text-pine/70">No assets uploaded yet.</p>
         )}
       </section>
+
+      <ConfirmModal
+        open={Boolean(pendingDeleteProject)}
+        title="Delete Project"
+        message="Are you sure you want to permanently delete this project?"
+        confirmLabel="Delete"
+        onCancel={() => {
+          if (!isDeletingProject) {
+            setPendingDeleteProject(null);
+          }
+        }}
+        onConfirm={confirmDeleteProject}
+        isLoading={isDeletingProject}
+        tone="danger"
+      />
     </main>
   );
 }

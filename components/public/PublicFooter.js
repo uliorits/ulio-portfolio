@@ -2,13 +2,33 @@ function isExternalUrl(url = '') {
   return /^https?:\/\//i.test(url);
 }
 
-export default function PublicFooter({ links = [], socialLinks = [] }) {
+const EXPLORE_LINKS = [
+  {
+    label: 'Developer Portfolio',
+    url: '/ulio/dev',
+    track: 'dev'
+  },
+  {
+    label: 'Cybersecurity Portfolio',
+    url: '/ulio/sc',
+    track: 'sc'
+  }
+];
+
+export default function PublicFooter({ links = [], socialLinks = [], track = '' }) {
   return (
     <footer id="footer-contact" className="pb-14 pt-10 sm:pb-16">
       <div className="mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="editorial-rule" />
 
-        <div className="grid gap-10 pt-8 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        <div className="pt-8">
+          <p className="text-[0.72rem] font-medium uppercase tracking-[0.18em] text-[#5f5650]">
+            © {new Date().getFullYear()} Ulio
+            <span className="logo-dot">.</span>
+          </p>
+        </div>
+
+        <div className="grid gap-10 pt-8 md:grid-cols-2 lg:grid-cols-3">
           <div className="space-y-5">
             <p className="text-[0.72rem] font-semibold uppercase tracking-[0.22em] text-[#161313]">Contact Links</p>
             {links.length ? (
@@ -30,7 +50,24 @@ export default function PublicFooter({ links = [], socialLinks = [] }) {
             )}
           </div>
 
-          <div className="space-y-5 lg:text-right">
+          <div className="space-y-5">
+            <p className="text-[0.72rem] font-semibold uppercase tracking-[0.22em] text-[#161313]">Explore</p>
+            <div className="grid gap-3">
+              {EXPLORE_LINKS.map((item) => (
+                <a
+                  key={item.url}
+                  href={item.url}
+                  className={`w-fit text-sm font-medium underline decoration-black/45 underline-offset-4 transition hover:text-[color:var(--accent)] ${
+                    track === item.track ? 'text-[color:var(--accent)]' : 'text-[#1b1715]'
+                  }`}
+                >
+                  {item.label}
+                </a>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-5 md:col-span-2 lg:col-span-1 lg:text-right">
             <p className="text-[0.72rem] font-semibold uppercase tracking-[0.22em] text-[#161313]">Social</p>
             {socialLinks.length ? (
               <div className="flex flex-wrap gap-3 lg:justify-end">
